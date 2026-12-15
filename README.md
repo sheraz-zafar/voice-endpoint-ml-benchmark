@@ -35,3 +35,11 @@ The inputs are simulated snapshots with known labels and deliberately label-corr
 Before deployment, evaluate on consented, speaker-disjoint conversations and report actual interruption count, time to response after speech ends, and performance by noise and turn type. A streaming policy also needs a bounded wait so it cannot stay in hold forever.
 
 Source: `endpoint.py`. Regression tests: `test_endpoint.py`. The CI workflow runs the same entry points on Python 3.10 and 3.12.
+
+## Audit a noisy-pause regression
+
+Run `python3 endpoint.py` and find `results.logistic_model.test_by_scenario.noisy_hold` in the JSON. Read `fp` as an interruption of an unfinished turn. This synthetic slice yields 33 interruptions out of 100 noisy holds, versus 53 across all 200 unfinished turns. Look at this slice before interpreting the aggregate.
+
+Run `python3 endpoint.py --interruption-cost 8` and compare `interrupt_rate` and `false_hold_rate` directly. The different cost weights select a different threshold; they do not retrain the model. Do not rank the two operating points by comparing cost values computed with different weights.
+
+For a real rollout, set separate limits for interrupting noisy unfinished turns and for response latency after completed turns. Verify both on consented recordings from speakers excluded from training. This simulator does not measure real latency.
