@@ -43,3 +43,18 @@ Run `python3 endpoint.py` and find `results.logistic_model.test_by_scenario.nois
 Run `python3 endpoint.py --interruption-cost 8` and compare `interrupt_rate` and `false_hold_rate` directly. The different cost weights select a different threshold; they do not retrain the model. Do not rank the two operating points by comparing cost values computed with different weights.
 
 For a real rollout, set separate limits for interrupting noisy unfinished turns and for response latency after completed turns. Verify both on consented recordings from speakers excluded from training. This simulator does not measure real latency.
+
+
+## Turn-taking incident triage: two different interruptions
+
+The benchmark’s `interrupt_rate` measures **premature endpointing on the caller’s turn**. It does not measure **false barge-in during agent playback**. Keep these two failure modes separate when moving from the offline benchmark to streaming call evals.
+
+| Synthetic trace (ms from start) | Expected verdict | What to inspect |
+|---|---|---|
+| 0 caller starts → 410 caller pauses → 720 agent starts playback → 950 caller resumes the same sentence | Premature caller endpoint | Inspect the endpoint decision and the unfinished utterance. |
+| 0 agent starts playback → 450 non-speech noise → 470 playback stops → 900 playback resumes, no caller speech | False barge-in | Count the false stop even though playback recovered. |
+| 0 agent starts playback → 450 caller intentionally cuts in → 470 playback stops | True barge-in | Stopping is desirable. Here the illustrative stop lag is 20 ms. |
+
+These are handwritten examples, not captured calls or measured latency. For streaming triage, correlate audio playback, speech, and endpoint events using a monotonic clock and call/turn IDs. Label caller intent independently of the detector that made the decision.
+
+Track premature endpoints per unfinished caller turn and false stops per non-barge-in playback opportunity. Keep noisy-call denominators visible. Track actual end-of-speech to first audible reply separately: a faster median can hide either regression. Validate thresholds on separately consented calls.
